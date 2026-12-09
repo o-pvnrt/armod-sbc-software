@@ -22,14 +22,32 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml build
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 ```
 
-### 4. Open a Shell Inside the Container
+### 4. Start the Camera Streamer (on Raspberry Pi Host)
+Install host dependencies (one-time) and start the Pi Camera 3 streamer:
+```bash
+sudo apt update && sudo apt install -y python3-picamera2 python3-zmq
+python3 host/camera_streamer.py
+```
+
+### 5. Build & Launch Camera in the Container
+In a second terminal:
+```bash
+docker compose exec armod-core bash
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch armod_bringup camera.launch.py
+```
+
+### 6. Verify
+In another container shell:
 ```bash
 docker compose exec armod-core bash
 ros2 topic list
+ros2 topic hz /camera/image_raw
 ls -l /dev/ttyAMA0
 ```
 
-### 5. Stop
+### 7. Stop
 ```bash
 docker compose down
 ```

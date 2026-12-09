@@ -2,10 +2,11 @@ FROM ros:jazzy-ros-base-noble
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install core build tools, Wi-Fi-friendly RMW (CycloneDDS), and serial library for STM32 UART
+# Install core build tools, Wi-Fi-friendly RMW (CycloneDDS), serial (STM32), and ZMQ (host camera bridge)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-colcon-common-extensions \
     python3-serial \
+    python3-zmq \
     ros-jazzy-rmw-cyclonedds-cpp \
     && rm -rf /var/lib/apt/lists/*
 

@@ -12,6 +12,7 @@ services:
       - RMW_IMPLEMENTATION=${RMW_IMPLEMENTATION:-rmw_cyclonedds_cpp}
       - ARMOD_MCU_PORT=${ARMOD_MCU_PORT:-/dev/ttyAMA0}
       - ARMOD_MCU_BAUD=${ARMOD_MCU_BAUD:-115200}
+      - ARMOD_CAM_PORT=${ARMOD_CAM_PORT:-5555}
     devices:
       - "${ARMOD_MCU_PORT:-/dev/ttyAMA0}:${ARMOD_MCU_PORT:-/dev/ttyAMA0}"
     logging:

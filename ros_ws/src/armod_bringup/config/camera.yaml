@@ -1,0 +1,4 @@
+camera_bridge:
+  ros__parameters:
+    topic: "/camera/image_raw"
+    frame_id: "camera_link"
