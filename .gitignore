@@ -1,0 +1,20 @@
+# Local environment overrides (copy from .env.example)
+.env
+
+# ROS 2 build artifacts
+ros_ws/build/
+ros_ws/install/
+ros_ws/log/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+# Large model weights (downloaded via script/Dockerfile, not committed)
+models/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

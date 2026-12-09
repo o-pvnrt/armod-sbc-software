@@ -1,0 +1,23 @@
+services:
+  armod-core:
+    build:
+      context: .
+      dockerfile: docker/core.Dockerfile
+    image: armod-core:jazzy
+    container_name: armod-core
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+      - RMW_IMPLEMENTATION=${RMW_IMPLEMENTATION:-rmw_cyclonedds_cpp}
+      - ARMOD_MCU_PORT=${ARMOD_MCU_PORT:-/dev/ttyAMA0}
+      - ARMOD_MCU_BAUD=${ARMOD_MCU_BAUD:-115200}
+    devices:
+      - "${ARMOD_MCU_PORT:-/dev/ttyAMA0}:${ARMOD_MCU_PORT:-/dev/ttyAMA0}"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Placeholder command until Step 6 adds armod_bringup launch file
+    command: ["sleep", "infinity"]

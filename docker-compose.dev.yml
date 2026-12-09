@@ -1,0 +1,11 @@
+# Development override: bind-mounts local ros_ws for instant edits without rebuilding the image.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+
+services:
+  armod-core:
+    restart: "no"
+    stdin_open: true
+    tty: true
+    volumes:
+      - ./ros_ws:/ws
+    command: ["sleep", "infinity"]
