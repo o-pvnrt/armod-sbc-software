@@ -29,13 +29,13 @@ sudo apt update && sudo apt install -y python3-picamera2 python3-zmq
 python3 host/camera_streamer.py
 ```
 
-### 5. Build & Launch Camera in the Container
+### 5. Build & Launch in the Container
 In a second terminal:
 ```bash
 docker compose exec armod-core bash
 colcon build --symlink-install
 source install/setup.bash
-ros2 launch armod_bringup camera.launch.py
+ros2 launch armod_bringup bringup.launch.py
 ```
 
 ### 6. Verify
@@ -44,6 +44,7 @@ In another container shell:
 docker compose exec armod-core bash
 ros2 topic list
 ros2 topic hz /camera/image_raw
+ros2 topic echo /vision/face_position
 ls -l /dev/ttyAMA0
 ```
 

@@ -2,13 +2,24 @@ FROM ros:jazzy-ros-base-noble
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install core build tools, Wi-Fi-friendly RMW (CycloneDDS), serial (STM32), and ZMQ (host camera bridge)
+# Install core build tools, CycloneDDS, serial (STM32), ZMQ (camera bridge), and vision deps
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
     python3-colcon-common-extensions \
+    python3-numpy \
+    python3-pip \
     python3-serial \
     python3-zmq \
     ros-jazzy-rmw-cyclonedds-cpp \
     && rm -rf /var/lib/apt/lists/*
+
+# Install OpenCV >= 4.8 (needed for YuNet 2023mar) while keeping system NumPy 1.26 intact
+RUN pip3 install --no-cache-dir --break-system-packages --no-deps "opencv-python-headless<4.12"
+
+# Download YuNet face detection model (~228 KB)
+RUN mkdir -p /opt/armod/models && curl -fsSL \
+    -o /opt/armod/models/face_detection_yunet_2023mar.onnx \
+    https://github.com/opencv/opencv_zoo/raw/refs/heads/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
 
 WORKDIR /ws
 
