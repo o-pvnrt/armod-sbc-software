@@ -1,0 +1,8 @@
+face_detector:
+  ros__parameters:
+    image_topic: "/camera/image_raw"
+    face_topic: "/vision/face_position"
+    model_path: "/opt/armod/models/face_detection_yunet_2023mar.onnx"
+    detect_width: 320
+    detect_height: 180
+    score_threshold: 0.6
