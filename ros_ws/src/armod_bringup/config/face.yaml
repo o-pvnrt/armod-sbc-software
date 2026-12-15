@@ -1,0 +1,17 @@
+face_display:
+  ros__parameters:
+    face_topic: "/vision/face_position"
+    image_topic: "/camera/image_raw"
+    fullscreen: true
+    window_width: 1280
+    window_height: 720
+    target_fps: 60
+    debug: false
+    flip_x: true
+    flip_y: false
+    face_timeout_sec: 0.35
+    idle_timeout_sec: 2.0
+    track_smoothing_tau: 0.085
+    idle_smoothing_tau: 0.24
+    blink_interval_min: 3.0
+    blink_interval_max: 6.0
