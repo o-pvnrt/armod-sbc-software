@@ -12,7 +12,8 @@ from libcamera import controls
 from picamera2 import Picamera2
 
 WIDTH = 640
-HEIGHT = 480
+HEIGHT = 360  # 16:9 matches IMX708 sensor aspect ratio (no horizontal crop)
+SENSOR_SIZE = (2304, 1296)  # 2x2 binned full-sensor mode (100% FOV, up to 56 fps)
 FPS = 30.0
 LENS_POSITION = 0.0  # Dioptres (1 / distance_m); 0.0 = infinity focus
 PORT = int(os.environ.get("ARMOD_CAM_PORT", "5555"))
@@ -28,6 +29,7 @@ def main():
     # Note: in picamera2/libcamera, "RGB888" outputs [B, G, R] bytes in memory (OpenCV/ROS bgr8).
     config = picam2.create_video_configuration(
         main={"size": (WIDTH, HEIGHT), "format": "RGB888"},
+        sensor={"output_size": SENSOR_SIZE},
         controls={
             "FrameRate": FPS,
             "AfMode": controls.AfModeEnum.Manual,

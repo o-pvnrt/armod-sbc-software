@@ -8,4 +8,5 @@ services:
     tty: true
     volumes:
       - ./ros_ws:/ws
+      - ./scripts:/scripts:ro
     command: ["sleep", "infinity"]

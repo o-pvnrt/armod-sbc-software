@@ -14,7 +14,7 @@ class FaceDetectorNode(Node):
         self.declare_parameter("face_topic", "/vision/face_position")
         self.declare_parameter("model_path", "/opt/armod/models/face_detection_yunet_2023mar.onnx")
         self.declare_parameter("detect_width", 320)
-        self.declare_parameter("detect_height", 240)
+        self.declare_parameter("detect_height", 180)
         self.declare_parameter("score_threshold", 0.6)
 
         image_topic = self.get_parameter("image_topic").value
