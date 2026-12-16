@@ -41,6 +41,13 @@ class FaceDisplayNode(Node):
         self.declare_parameter("idle_smoothing_tau", 0.24)
         self.declare_parameter("blink_interval_min", 3.0)
         self.declare_parameter("blink_interval_max", 6.0)
+        self.declare_parameter("camera_hfov_deg", 66.0)
+        self.declare_parameter("eye_separation_m", 0.068)
+        self.declare_parameter("gaze_gain", 1.0)
+        self.declare_parameter("vergence_scale", 1.2)
+        self.declare_parameter("sclera_shift_gain", 0.03)
+        self.declare_parameter("gaze_offset_x", 0.0)
+        self.declare_parameter("gaze_offset_y", 0.0)
 
         self._face_topic = str(self.get_parameter("face_topic").value)
         self._image_topic = str(self.get_parameter("image_topic").value)
@@ -62,6 +69,13 @@ class FaceDisplayNode(Node):
             idle_timeout_sec=float(self.get_parameter("idle_timeout_sec").value),
             blink_interval_min=float(self.get_parameter("blink_interval_min").value),
             blink_interval_max=float(self.get_parameter("blink_interval_max").value),
+            camera_hfov_deg=float(self.get_parameter("camera_hfov_deg").value),
+            eye_separation_m=float(self.get_parameter("eye_separation_m").value),
+            gaze_gain=float(self.get_parameter("gaze_gain").value),
+            vergence_scale=float(self.get_parameter("vergence_scale").value),
+            sclera_shift_gain=float(self.get_parameter("sclera_shift_gain").value),
+            gaze_offset_x=float(self.get_parameter("gaze_offset_x").value),
+            gaze_offset_y=float(self.get_parameter("gaze_offset_y").value),
         )
 
         # Latest face state

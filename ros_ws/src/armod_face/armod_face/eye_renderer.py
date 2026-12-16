@@ -56,6 +56,17 @@ class RendererConfig:
     blink_interval_min: float = 3.0
     blink_interval_max: float = 6.0
 
+    # 3D gaze geometry & eye-contact tuning
+    camera_hfov_deg: float = 66.0  # Pi Camera 3 standard (~66 deg; Wide ~102 deg)
+    camera_aspect: float = 16.0 / 9.0
+    face_width_m: float = 0.145  # Average human face bbox width (meters)
+    eye_separation_m: float = 0.068  # Physical distance between rendered eyes (~7" display)
+    gaze_gain: float = 1.0  # Multiplier on 3D projected pupil deflection
+    vergence_scale: float = 1.2  # 1.0 = physical vergence; >1.0 = slightly stronger lock-in
+    sclera_shift_gain: float = 0.03  # Subtle whole-eye parallax (fraction of screen size)
+    gaze_offset_x: float = 0.0  # Optional center calibration bias in normalized coords
+    gaze_offset_y: float = 0.0
+
 
 def _clamp(value: float, low: float, high: float) -> float:
     return max(low, min(high, value))
@@ -108,13 +119,16 @@ class EyeRenderer:
         self._eye_centers: tuple[tuple[int, int], tuple[int, int]] = ((0, 0), (0, 0))
         self._sclera_mask_full: Optional[pygame.Surface] = None
         self._pupil_surf: Optional[pygame.Surface] = None
+        self._glint_surf: Optional[pygame.Surface] = None
         self._eye_buf: Optional[pygame.Surface] = None
 
-        # Smoothed gaze state in [-1.0, 1.0]
+        # Smoothed gaze state in [-1.0, 1.0] and smoothed estimated distance (meters)
         self._gx = 0.0
         self._gy = 0.0
+        self._est_dist_m = 1.2
         self._target_x = 0.0
         self._target_y = 0.0
+        self._target_dist_m = 1.2
         self._in_idle = True
         self._start_time = 0.0
         self._next_idle_glance_time = 0.0
@@ -205,7 +219,8 @@ class EyeRenderer:
             hi_mask, (self._eye_w, self._eye_h)
         )
 
-        # 2x supersampled dark pupil with subtle rim + glossy white specular highlights
+        # 2x supersampled dark pupil (iris + core), separate from corneal glints so
+        # highlights can shift subtly relative to the pupil like a 3D curved cornea.
         pr = self._pupil_r
         p_size = pr * 2 + 4
         hi_p_size = p_size * scale
@@ -224,20 +239,25 @@ class EyeRenderer:
             (cx, cy),
             int(round(hi_r * 0.88)),
         )
+        self._pupil_surf = pygame.transform.smoothscale(hi_pupil, (p_size, p_size))
+
+        # Separate 2x supersampled corneal specular highlights
+        hi_glint = pygame.Surface((hi_p_size, hi_p_size), pygame.SRCALPHA)
+        hi_glint.fill((0, 0, 0, 0))
 
         # Main glossy upper-right highlight
         hl1_x = int(round(cx + hi_r * 0.30))
         hl1_y = int(round(cy - hi_r * 0.32))
         hl1_r = max(3, int(round(hi_r * 0.24)))
-        pygame.draw.circle(hi_pupil, (255, 255, 255, 245), (hl1_x, hl1_y), hl1_r)
+        pygame.draw.circle(hi_glint, (255, 255, 255, 245), (hl1_x, hl1_y), hl1_r)
 
         # Secondary soft lower-left glint
         hl2_x = int(round(cx - hi_r * 0.27))
         hl2_y = int(round(cy + hi_r * 0.29))
         hl2_r = max(2, int(round(hi_r * 0.095)))
-        pygame.draw.circle(hi_pupil, (255, 255, 255, 190), (hl2_x, hl2_y), hl2_r)
+        pygame.draw.circle(hi_glint, (255, 255, 255, 190), (hl2_x, hl2_y), hl2_r)
 
-        self._pupil_surf = pygame.transform.smoothscale(hi_pupil, (p_size, p_size))
+        self._glint_surf = pygame.transform.smoothscale(hi_glint, (p_size, p_size))
 
     def process_events(self) -> bool:
         """Handle keyboard and touch/mouse exit & calibration events. Returns False to quit."""
@@ -292,8 +312,9 @@ class EyeRenderer:
 
         if observation.detected:
             self._in_idle = False
-            self._target_x = _clamp(observation.tx, -1.0, 1.0)
-            self._target_y = _clamp(observation.ty, -1.0, 1.0)
+            self._target_x = _clamp(observation.tx + self.config.gaze_offset_x, -1.0, 1.0)
+            self._target_y = _clamp(observation.ty + self.config.gaze_offset_y, -1.0, 1.0)
+            self._target_dist_m = self._estimate_distance_m(observation.face_size)
             tau = self.config.track_smoothing_tau
         elif has_seen_face and time_since_seen <= self.config.idle_timeout_sec:
             # Brief occlusion: hold current target smoothly before entering idle
@@ -306,18 +327,21 @@ class EyeRenderer:
                 self._idle_at_center = True
                 self._target_x = 0.0
                 self._target_y = 0.0
+                self._target_dist_m = 1.5
                 self._next_idle_glance_time = now + random.uniform(2.2, 4.2)
             elif now >= self._next_idle_glance_time:
                 if self._idle_at_center and random.random() < 0.65:
                     # Subtle occasional glance
                     self._target_x = random.uniform(-0.36, 0.36)
                     self._target_y = random.uniform(-0.18, 0.16)
+                    self._target_dist_m = 1.5
                     self._idle_at_center = False
                     self._next_idle_glance_time = now + random.uniform(1.4, 2.8)
                 else:
                     # Smoothly return to center
                     self._target_x = 0.0
                     self._target_y = 0.0
+                    self._target_dist_m = 1.5
                     self._idle_at_center = True
                     self._next_idle_glance_time = now + random.uniform(2.5, 5.2)
             tau = self.config.idle_smoothing_tau
@@ -326,8 +350,47 @@ class EyeRenderer:
         alpha = 1.0 - math.exp(-dt / max(tau, 1e-4))
         self._gx += (self._target_x - self._gx) * alpha
         self._gy += (self._target_y - self._gy) * alpha
+        dist_alpha = 1.0 - math.exp(-dt / max(tau * 2.0, 1e-4))
+        self._est_dist_m += (self._target_dist_m - self._est_dist_m) * dist_alpha
 
         self._update_blink(dt, now)
+
+    def _estimate_distance_m(self, face_size: float) -> float:
+        """Estimate approximate face distance in meters from relative face width."""
+        if face_size <= 0.015:
+            return 1.2
+        tan_half_hfov = math.tan(math.radians(self.config.camera_hfov_deg * 0.5))
+        dist = self.config.face_width_m / (2.0 * face_size * max(tan_half_hfov, 1e-4))
+        return _clamp(dist, 0.25, 3.0)
+
+    def _compute_eye_vectors(self) -> tuple[tuple[float, float], tuple[float, float], float, float]:
+        """Project smoothed (gx, gy, dist) into per-eye 3D spherical look vectors.
+
+        Returns ((ux_left, uy_left), (ux_right, uy_right), ux_center, uy_center) where
+        each component is the sine of the 3D gaze angle on the eyeball sphere.
+        """
+        tan_half_hfov = math.tan(math.radians(self.config.camera_hfov_deg * 0.5))
+        tan_half_vfov = tan_half_hfov / max(self.config.camera_aspect, 1e-4)
+
+        z_m = max(0.25, self._est_dist_m)
+        x_m = self._gx * z_m * tan_half_hfov
+        y_m = self._gy * z_m * tan_half_vfov
+
+        # Center unit vector (used for subtle whole-eye parallax shift)
+        c_norm = math.sqrt(x_m * x_m + y_m * y_m + z_m * z_m)
+        ux_c = x_m / c_norm
+        uy_c = y_m / c_norm
+
+        # Independent left/right eye look vectors produce natural 3D vergence
+        half_ipd = 0.5 * self.config.eye_separation_m * self.config.vergence_scale
+        eye_vecs: list[tuple[float, float]] = []
+        for eye_x in (-half_ipd, half_ipd):
+            dx = x_m - eye_x
+            dy = y_m
+            norm = math.sqrt(dx * dx + dy * dy + z_m * z_m)
+            eye_vecs.append((dx / norm, dy / norm))
+
+        return eye_vecs[0], eye_vecs[1], ux_c, uy_c
 
     def _update_blink(self, dt: float, now: float) -> None:
         close_dur = 0.075
@@ -405,22 +468,16 @@ class EyeRenderer:
         assert self._eye_buf is not None
         assert self._sclera_mask_full is not None
         assert self._pupil_surf is not None
+        assert self._glint_surf is not None
 
-        # Elliptical clamping so diagonal gaze stays smoothly inside each rounded eye
-        gx, gy = self._gx, self._gy
-        mag = math.hypot(gx, gy)
-        if mag > 1.0:
-            gx /= mag
-            gy /= mag
+        left_vec, right_vec, ux_c, uy_c = self._compute_eye_vectors()
+        eye_vecs = (left_vec, right_vec)
 
         max_dx = max(0.0, (self._eye_w * 0.5) - self._pupil_r - self._pupil_margin)
         max_dy = max(0.0, (self._eye_h * 0.5) - self._pupil_r - self._pupil_margin)
 
-        pupil_dx = gx * max_dx
-        pupil_dy = gy * max_dy
-
-        # Noticeable parallax shift of the entire eyes (sclera + pupils) so head/face
-        # tracking reads clearly across the display, clamped safely inside screen margins.
+        # Subtle parallax shift of the sclera so head engagement feels alive without
+        # pushing the eyes into the screen corners.
         min_edge_margin = max(24, int(round(min(self._width, self._height) * 0.04)))
         left_cx = self._eye_centers[0][0]
         right_cx = self._eye_centers[1][0]
@@ -441,8 +498,9 @@ class EyeRenderer:
             ),
         )
 
-        shift_x = int(round(gx * min(self._width * 0.085, avail_shift_x)))
-        shift_y = int(round(gy * min(self._height * 0.095, avail_shift_y)))
+        shift_gain = max(0.0, self.config.sclera_shift_gain)
+        shift_x = int(round(ux_c * min(self._width * shift_gain, avail_shift_x)))
+        shift_y = int(round(uy_c * min(self._height * shift_gain * 1.1, avail_shift_y)))
 
         # Current vertical aperture for natural blinking
         min_blink_h = max(8, int(round(self._eye_h * 0.022)))
@@ -463,26 +521,57 @@ class EyeRenderer:
             self.config.closed_lid_color, self.config.sclera_color, lid_blend
         )
 
-        # Composite one eye (both eyes share identical gaze + blink state)
-        self._eye_buf.set_clip(None)
-        self._eye_buf.fill((0, 0, 0, 0))
-
-        clip_rect = pygame.Rect(0, y_off, self._eye_w, cur_h)
-        self._eye_buf.set_clip(clip_rect)
-        self._eye_buf.fill((*sclera_rgb, 255), clip_rect)
-
-        if self._blink_openness > 0.06:
-            pw, ph = self._pupil_surf.get_size()
-            pupil_left = int(round((self._eye_w * 0.5) + pupil_dx - (pw * 0.5)))
-            pupil_top = int(round((self._eye_h * 0.5) + pupil_dy - (ph * 0.5)))
-            self._eye_buf.blit(self._pupil_surf, (pupil_left, pupil_top))
-
-        self._eye_buf.blit(cur_mask, (0, y_off), special_flags=pygame.BLEND_RGBA_MIN)
-        self._eye_buf.set_clip(None)
-
         half_w = self._eye_w // 2
         half_h = self._eye_h // 2
-        for cx, cy in self._eye_centers:
+        base_pw, base_ph = self._pupil_surf.get_size()
+        gw, gh = self._glint_surf.get_size()
+        clip_rect = pygame.Rect(0, y_off, self._eye_w, cur_h)
+
+        # Render each eye with its own 3D look vector (vergence + foreshortening + corneal glint)
+        for (cx, cy), (ux, uy) in zip(self._eye_centers, eye_vecs):
+            # Scale 3D sin(angle) by gaze_gain and clamp smoothly inside the sclera ellipse
+            ex = ux * self.config.gaze_gain
+            ey = uy * self.config.gaze_gain
+            mag = math.hypot(ex, ey)
+            if mag > 0.92:
+                scale = 0.92 / mag
+                ex *= scale
+                ey *= scale
+
+            pupil_dx = ex * max_dx
+            pupil_dy = ey * max_dy
+
+            self._eye_buf.set_clip(None)
+            self._eye_buf.fill((0, 0, 0, 0))
+            self._eye_buf.set_clip(clip_rect)
+            self._eye_buf.fill((*sclera_rgb, 255), clip_rect)
+
+            if self._blink_openness > 0.06:
+                # Subtle 3D spherical foreshortening: iris narrows by cos(angle) off-axis
+                cos_x = math.sqrt(max(0.45, 1.0 - ux * ux))
+                cos_y = math.sqrt(max(0.45, 1.0 - uy * uy))
+                draw_pw = max(8, int(round(base_pw * _lerp(1.0, cos_x, 0.8))))
+                draw_ph = max(8, int(round(base_ph * _lerp(1.0, cos_y, 0.8))))
+
+                if draw_pw == base_pw and draw_ph == base_ph:
+                    pupil_draw = self._pupil_surf
+                else:
+                    pupil_draw = pygame.transform.smoothscale(
+                        self._pupil_surf, (draw_pw, draw_ph)
+                    )
+
+                pupil_left = int(round((self._eye_w * 0.5) + pupil_dx - (draw_pw * 0.5)))
+                pupil_top = int(round((self._eye_h * 0.5) + pupil_dy - (draw_ph * 0.5)))
+                self._eye_buf.blit(pupil_draw, (pupil_left, pupil_top))
+
+                # Corneal glint moves slower than the pupil (curved-dome reflection cue)
+                glint_left = int(round((self._eye_w * 0.5) + pupil_dx * 0.55 - (gw * 0.5)))
+                glint_top = int(round((self._eye_h * 0.5) + pupil_dy * 0.55 - (gh * 0.5)))
+                self._eye_buf.blit(self._glint_surf, (glint_left, glint_top))
+
+            self._eye_buf.blit(cur_mask, (0, y_off), special_flags=pygame.BLEND_RGBA_MIN)
+            self._eye_buf.set_clip(None)
+
             self._screen.blit(
                 self._eye_buf,
                 (cx - half_w + shift_x, cy - half_h + shift_y),
@@ -562,7 +651,7 @@ class EyeRenderer:
             (f"FACE  : {obs.face_topic_fps:5.1f} Hz", (225, 232, 242)),
             (f"TARGET: ({obs.tx:+.2f}, {obs.ty:+.2f})", (185, 215, 250)),
             (f"GAZE  : ({self._gx:+.2f}, {self._gy:+.2f})", (185, 215, 250)),
-            (f"SIZE  : {obs.face_size:.2f}", (200, 210, 225)),
+            (f"DIST  : {self._est_dist_m:4.2f} m (sz={obs.face_size:.2f})", (200, 210, 225)),
             (
                 f"FLIP  : X={'ON' if obs.flip_x else 'OFF'}  Y={'ON' if obs.flip_y else 'OFF'}",
                 (235, 210, 130),
