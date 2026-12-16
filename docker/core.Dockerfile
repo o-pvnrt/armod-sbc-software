@@ -6,6 +6,12 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     fonts-dejavu-core \
+    libegl-mesa0 \
+    libegl1 \
+    libgl1 \
+    libgl1-mesa-dri \
+    libgles2 \
+    libglx-mesa0 \
     libwayland-client0 \
     libwayland-cursor0 \
     libwayland-egl1 \
