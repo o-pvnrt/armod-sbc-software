@@ -1,0 +1,24 @@
+face_display:
+  ros__parameters:
+    face_topic: "/vision/face_position"
+    image_topic: "/camera/image_raw"
+    fullscreen: true
+    window_width: 1280
+    window_height: 720
+    target_fps: 60
+    debug: false
+    flip_x: true
+    flip_y: false
+    face_timeout_sec: 0.35
+    idle_timeout_sec: 2.0
+    track_smoothing_tau: 0.085
+    idle_smoothing_tau: 0.24
+    blink_interval_min: 3.0
+    blink_interval_max: 6.0
+    camera_hfov_deg: 66.0
+    eye_separation_m: 0.068
+    gaze_gain: 1.0
+    vergence_scale: 1.2
+    sclera_shift_gain: 0.03
+    gaze_offset_x: 0.0
+    gaze_offset_y: 0.0

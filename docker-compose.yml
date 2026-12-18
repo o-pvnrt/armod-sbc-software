@@ -13,8 +13,15 @@ services:
       - ARMOD_MCU_PORT=${ARMOD_MCU_PORT:-/dev/ttyAMA0}
       - ARMOD_MCU_BAUD=${ARMOD_MCU_BAUD:-115200}
       - ARMOD_CAM_PORT=${ARMOD_CAM_PORT:-5555}
+      - XDG_RUNTIME_DIR=/run/user/${HOST_UID:-1000}
+      - WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-0}
+      - SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-wayland}
+      - SDL_AUDIODRIVER=dummy
+    volumes:
+      - /run/user/${HOST_UID:-1000}:/run/user/${HOST_UID:-1000}
     devices:
       - "${ARMOD_MCU_PORT:-/dev/ttyAMA0}:${ARMOD_MCU_PORT:-/dev/ttyAMA0}"
+      - "/dev/dri:/dev/dri"
     logging:
       driver: "json-file"
       options:

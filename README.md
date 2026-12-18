@@ -38,6 +38,21 @@ source install/setup.bash
 ros2 launch armod_bringup bringup.launch.py
 ```
 
+To run headless (without the animated eyes display):
+```bash
+ros2 launch armod_bringup bringup.launch.py launch_face:=false
+```
+
+Or launch only the face display node:
+```bash
+ros2 launch armod_bringup face.launch.py
+```
+
+#### Face Display Controls
+- `X` / `Y` — toggle horizontal / vertical tracking axis flip live (horizontal is flipped by default so the eyes follow you naturally).
+- `D` — toggle the corner debug overlay (telemetry + live camera preview with tracked face box; only subscribes to `/camera/image_raw` while enabled).
+- `Q`, `ESC`, or tap the **top-right corner** of the touchscreen — exit the display cleanly.
+
 ### 6. Verify
 In another container shell:
 ```bash

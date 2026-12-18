@@ -2,12 +2,24 @@ FROM ros:jazzy-ros-base-noble
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install core build tools, CycloneDDS, serial (STM32), ZMQ (camera bridge), and vision deps
+# Install core build tools, CycloneDDS, serial (STM32), ZMQ (camera bridge), vision, and Pygame/Wayland face display deps
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    fonts-dejavu-core \
+    libegl-mesa0 \
+    libegl1 \
+    libgl1 \
+    libgl1-mesa-dri \
+    libgles2 \
+    libglx-mesa0 \
+    libwayland-client0 \
+    libwayland-cursor0 \
+    libwayland-egl1 \
+    libxkbcommon0 \
     python3-colcon-common-extensions \
     python3-numpy \
     python3-pip \
+    python3-pygame \
     python3-serial \
     python3-zmq \
     ros-jazzy-rmw-cyclonedds-cpp \
